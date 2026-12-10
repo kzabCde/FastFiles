@@ -57,21 +57,48 @@ export function getNUpSheetIndices(plan: NUpPlan, sheetIndex: number): number[] 
   return plan.selected.slice(start, start + plan.options.pagesPerSheet);
 }
 
-/** Same vector sheet builder for preview and complete export. */
-async function appendNUpSheet(output: PDFDocument, plan: NUpPlan, sheetIndex: number, onProgress?: NUpProgress) {
+export type NUpExportProgress = { phase: "placing" | "saving" | "complete"; done: number; total: number };
+export type NUpExportControl = { signal?: AbortSignal; onProgress?: (progress: NUpExportProgress) => void };
+
+function checkAbort(signal?: AbortSignal) {
+  if (signal?.aborted) throw new DOMException("PDF creation cancelled.", "AbortError");
+}
+
+function yieldToBrowser() {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+/** Batch embedded pages per sheet to share copied resources within the batch. */
+async function appendNUpSheet(output: PDFDocument, plan: NUpPlan, sheetIndex: number, control: NUpExportControl = {}) {
   const { source, options, layout, geometries, selected } = plan;
+  const { signal, onProgress } = control;
+  checkAbort(signal);
   const indices = getNUpSheetIndices(plan, sheetIndex);
   const start = sheetIndex * options.pagesPerSheet;
   const sheet = output.addPage([layout.width, layout.height]);
+  const pages = indices.map((index) => source.getPage(index));
+  const occupied = pages.flatMap((page, slot) => page.node.Contents() ? [slot] : []);
+  const embedded = occupied.length ? await output.embedPages(
+    occupied.map((slot) => pages[slot]),
+    occupied.map((slot) => {
+      const { left, bottom, right, top } = geometries[start + slot];
+      return { left, bottom, right, top };
+    }),
+  ) : [];
+  checkAbort(signal);
+  let nextEmbedded = 0;
   for (let slot = 0; slot < indices.length; slot++) {
-    const page = source.getPage(indices[slot]);
+    checkAbort(signal);
     const geometry = geometries[start + slot];
-    const { left, bottom, right, top, rawWidth, rawHeight, rotation } = geometry;
+    const { rawWidth, rawHeight, rotation } = geometry;
     const fit = fitNUpPage(getNUpCell(layout, slot, options.order), geometry);
     const { x, y, scale } = fit;
-    if (page.node.Contents()) {
-      const embedded = await output.embedPage(page, { left, bottom, right, top });
-      sheet.drawPage(embedded, {
+    if (nextEmbedded < occupied.length && occupied[nextEmbedded] === slot) {
+      const item = embedded[nextEmbedded++];
+      // Embed now, so page progress includes the actual embedding work.
+      await item.embed();
+      checkAbort(signal);
+      sheet.drawPage(item, {
         x: x + (rotation === 180 ? rawWidth * scale : rotation === 270 ? rawHeight * scale : 0),
         y: y + (rotation === 90 ? rawWidth * scale : rotation === 180 ? rawHeight * scale : 0),
         xScale: scale, yScale: scale,
@@ -81,18 +108,47 @@ async function appendNUpSheet(output: PDFDocument, plan: NUpPlan, sheetIndex: nu
     if (options.border) {
       sheet.drawRectangle({ x, y, width: fit.width, height: fit.height, borderWidth: 0.5, borderColor: rgb(0.25, 0.25, 0.25) });
     }
-    onProgress?.(start + slot + 1, selected.length);
+    onProgress?.({ phase: "placing", done: start + slot + 1, total: selected.length });
+    // Yield during large grids, including a partially filled final sheet.
+    if ((slot + 1) % 4 === 0) await yieldToBrowser();
   }
+  checkAbort(signal);
 }
 
 /** Generate just the selected output sheet, not the entire document. */
-export async function createNUpPreviewPdf(plan: NUpPlan, sheetIndex: number): Promise<Uint8Array> {
+export async function createNUpPreviewPdf(plan: NUpPlan, sheetIndex: number, signal?: AbortSignal): Promise<Uint8Array> {
+  checkAbort(signal);
   const output = await PDFDocument.create();
-  await appendNUpSheet(output, plan, sheetIndex);
-  return output.save({ useObjectStreams: true });
+  await appendNUpSheet(output, plan, sheetIndex, { signal });
+  const bytes = await output.save({ useObjectStreams: true, objectsPerTick: 25 });
+  checkAbort(signal);
+  return bytes;
 }
 
-/** Embed visible PDF page content without rasterizing the export. */
+/** Reuse the prepared plan from the preview and keep output vector-based. */
+export async function exportNUpPlan(plan: NUpPlan, control: NUpExportControl = {}): Promise<Blob> {
+  const { signal, onProgress } = control;
+  checkAbort(signal);
+  const total = plan.selected.length;
+  const output = await PDFDocument.create();
+  for (let sheetIndex = 0; sheetIndex < plan.sheetCount; sheetIndex++) {
+    await appendNUpSheet(output, plan, sheetIndex, control);
+    await yieldToBrowser();
+    checkAbort(signal);
+  }
+  onProgress?.({ phase: "saving", done: total, total });
+  await yieldToBrowser();
+  checkAbort(signal);
+  // pdf-lib writes in cooperative batches; its serializer cannot be interrupted mid-call.
+  const bytes = await output.save({ useObjectStreams: true, objectsPerTick: 25 });
+  checkAbort(signal);
+  const blob = new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+  if (!blob.size) throw new Error("The generated PDF is empty.");
+  onProgress?.({ phase: "complete", done: total, total });
+  return blob;
+}
+
+/** Compatibility with M01/M02 callers, including the legacy progress callback. */
 export async function createNUpPdf(
   file: File,
   optionsOrProgress?: Partial<NUpOptions> | NUpProgress,
@@ -101,11 +157,7 @@ export async function createNUpPdf(
   const options = typeof optionsOrProgress === "function" ? undefined : optionsOrProgress;
   const onProgress = typeof optionsOrProgress === "function" ? optionsOrProgress : progressCallback;
   const plan = planNUp(await prepareNUpSource(file), options);
-  const output = await PDFDocument.create();
-  for (let sheetIndex = 0; sheetIndex < plan.sheetCount; sheetIndex++) {
-    await appendNUpSheet(output, plan, sheetIndex, onProgress);
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
-  }
-  const bytes = await output.save({ useObjectStreams: true });
-  return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+  return exportNUpPlan(plan, { onProgress: (progress) => {
+    if (progress.phase === "placing") onProgress?.(progress.done, progress.total);
+  } });
 }

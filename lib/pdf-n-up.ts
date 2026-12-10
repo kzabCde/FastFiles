@@ -20,14 +20,17 @@ function pageGeometry(page: PDFPage) {
   return { left, bottom, right, top, rawWidth, rawHeight, rotation, width: sideways ? rawHeight : rawWidth, height: sideways ? rawWidth : rawHeight };
 }
 
-/** Embed the visible PDF page as vector content, rather than rasterizing it. */
-export async function createNUpPdf(
-  file: File,
-  optionsOrProgress?: Partial<NUpOptions> | NUpProgress,
-  progressCallback?: NUpProgress,
-): Promise<Blob> {
-  const options = resolveNUpOptions(typeof optionsOrProgress === "function" ? undefined : optionsOrProgress);
-  const onProgress = typeof optionsOrProgress === "function" ? optionsOrProgress : progressCallback;
+export type NUpSource = PDFDocument;
+export type NUpPlan = {
+  source: NUpSource;
+  options: NUpOptions;
+  layout: ReturnType<typeof getNUpLayout>;
+  selected: number[];
+  geometries: ReturnType<typeof pageGeometry>[];
+  sheetCount: number;
+};
+
+export async function prepareNUpSource(file: File): Promise<NUpSource> {
   let source: PDFDocument;
   try {
     source = await PDFDocument.load(await file.arrayBuffer(), { ignoreEncryption: false });
@@ -36,36 +39,71 @@ export async function createNUpPdf(
     if (/encrypt|password/i.test(message)) throw new Error("Password-protected PDFs are not supported.");
     throw new Error("Unable to open this PDF. The file may be corrupted or unsupported.");
   }
+  if (!source.getPageCount()) throw new Error("The PDF has no pages.");
+  return source;
+}
+
+export function planNUp(source: NUpSource, input: Partial<NUpOptions> = {}): NUpPlan {
+  const options = resolveNUpOptions(input);
   const selected = selectNUpPages(source.getPageCount(), options.pageRange, options.order);
   const geometries = selected.map((index) => pageGeometry(source.getPage(index)));
   const layout = getNUpLayout(options, geometries);
-  const output = await PDFDocument.create();
-  const total = selected.length;
-  const count = options.pagesPerSheet;
-  for (let start = 0; start < total; start += count) {
-    const sheet = output.addPage([layout.width, layout.height]);
-    for (let slot = 0; slot < count && start + slot < total; slot++) {
-      const page = source.getPage(selected[start + slot]);
-      const geometry = geometries[start + slot];
-      const { left, bottom, right, top, rawWidth, rawHeight, rotation } = geometry;
-      const fit = fitNUpPage(getNUpCell(layout, slot, options.order), geometry);
-      const { x, y, scale } = fit;
-      // Blank pages still occupy their slot; pdf-lib cannot embed missing Contents.
-      if (page.node.Contents()) {
-        const embedded = await output.embedPage(page, { left, bottom, right, top });
-        sheet.drawPage(embedded, {
-          x: x + (rotation === 180 ? rawWidth * scale : rotation === 270 ? rawHeight * scale : 0),
-          y: y + (rotation === 90 ? rawWidth * scale : rotation === 180 ? rawHeight * scale : 0),
-          xScale: scale, yScale: scale,
-          // PDF /Rotate is clockwise; drawPage rotation is counterclockwise.
-          rotate: degrees(-rotation),
-        });
-      }
-      if (options.border) {
-        sheet.drawRectangle({ x, y, width: fit.width, height: fit.height, borderWidth: 0.5, borderColor: rgb(0.25, 0.25, 0.25) });
-      }
-      onProgress?.(start + slot + 1, total);
+  return { source, options, selected, geometries, layout, sheetCount: Math.ceil(selected.length / options.pagesPerSheet) };
+}
+
+export function getNUpSheetIndices(plan: NUpPlan, sheetIndex: number): number[] {
+  if (!Number.isInteger(sheetIndex) || sheetIndex < 0 || sheetIndex >= plan.sheetCount) throw new Error("Invalid sheet number.");
+  const start = sheetIndex * plan.options.pagesPerSheet;
+  return plan.selected.slice(start, start + plan.options.pagesPerSheet);
+}
+
+/** Same vector sheet builder for preview and complete export. */
+async function appendNUpSheet(output: PDFDocument, plan: NUpPlan, sheetIndex: number, onProgress?: NUpProgress) {
+  const { source, options, layout, geometries, selected } = plan;
+  const indices = getNUpSheetIndices(plan, sheetIndex);
+  const start = sheetIndex * options.pagesPerSheet;
+  const sheet = output.addPage([layout.width, layout.height]);
+  for (let slot = 0; slot < indices.length; slot++) {
+    const page = source.getPage(indices[slot]);
+    const geometry = geometries[start + slot];
+    const { left, bottom, right, top, rawWidth, rawHeight, rotation } = geometry;
+    const fit = fitNUpPage(getNUpCell(layout, slot, options.order), geometry);
+    const { x, y, scale } = fit;
+    if (page.node.Contents()) {
+      const embedded = await output.embedPage(page, { left, bottom, right, top });
+      sheet.drawPage(embedded, {
+        x: x + (rotation === 180 ? rawWidth * scale : rotation === 270 ? rawHeight * scale : 0),
+        y: y + (rotation === 90 ? rawWidth * scale : rotation === 180 ? rawHeight * scale : 0),
+        xScale: scale, yScale: scale,
+        rotate: degrees(-rotation),
+      });
     }
+    if (options.border) {
+      sheet.drawRectangle({ x, y, width: fit.width, height: fit.height, borderWidth: 0.5, borderColor: rgb(0.25, 0.25, 0.25) });
+    }
+    onProgress?.(start + slot + 1, selected.length);
+  }
+}
+
+/** Generate just the selected output sheet, not the entire document. */
+export async function createNUpPreviewPdf(plan: NUpPlan, sheetIndex: number): Promise<Uint8Array> {
+  const output = await PDFDocument.create();
+  await appendNUpSheet(output, plan, sheetIndex);
+  return output.save({ useObjectStreams: true });
+}
+
+/** Embed visible PDF page content without rasterizing the export. */
+export async function createNUpPdf(
+  file: File,
+  optionsOrProgress?: Partial<NUpOptions> | NUpProgress,
+  progressCallback?: NUpProgress,
+): Promise<Blob> {
+  const options = typeof optionsOrProgress === "function" ? undefined : optionsOrProgress;
+  const onProgress = typeof optionsOrProgress === "function" ? optionsOrProgress : progressCallback;
+  const plan = planNUp(await prepareNUpSource(file), options);
+  const output = await PDFDocument.create();
+  for (let sheetIndex = 0; sheetIndex < plan.sheetCount; sheetIndex++) {
+    await appendNUpSheet(output, plan, sheetIndex, onProgress);
     await new Promise<void>((resolve) => setTimeout(resolve, 0));
   }
   const bytes = await output.save({ useObjectStreams: true });

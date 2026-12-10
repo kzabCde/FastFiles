@@ -739,3 +739,12 @@ footer span:last-child { justify-self: end; }
 .pdf-n-up-settings .pdf-n-up-border-toggle input { min-height: 20px; width: 20px; accent-color: var(--accent); }
 .pdf-n-up-settings button:focus-visible, .pdf-n-up-workspace .pdf-viewer-toolbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 640px) { .pdf-n-up-settings .field-pair { grid-template-columns: 1fr; } }
+
+/* Multi-file PDF N-up queue */
+.pdf-n-up-file-list { display: grid; gap: 8px; min-width: 0; }
+.pdf-n-up-file-heading, .pdf-n-up-file-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pdf-n-up-file-row { padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.pdf-n-up-file-row .pdf-n-up-filename { flex: 1 1 120px; min-width: 0; }
+.pdf-n-up-file-actions { display: flex; flex: 0 0 auto; gap: 4px; }
+.pdf-n-up-file-actions button { min-width: 32px; min-height: 36px; }
+.pdf-n-up-workspace .pdf-viewer { grid-template-rows: auto auto auto; }

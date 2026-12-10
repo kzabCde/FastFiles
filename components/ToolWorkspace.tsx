@@ -131,7 +131,7 @@ export default function ToolWorkspace({ tool, files, language, onBack, onReset, 
       {tool.id === "organize-pdf" && <OrganizeWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "rotate-pdf" && <RotateWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "split-pdf" && <SplitWorkspace file={files[0]} language={language} run={run} update={update} setResult={resultSetter} busy={busy} />}
-      {tool.id === "pdf-n-up" && <PdfNUpWorkspace file={files[0]} language={language} onProcessMore={onReset} onBusyChange={setNUpBusy} />}
+      {tool.id === "pdf-n-up" && <PdfNUpWorkspace files={files} language={language} onProcessMore={onReset} onBusyChange={setNUpBusy} />}
       {tool.id === "page-numbers" && <PageNumbersWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "pdf-metadata" && <MetadataWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "pdf-text" && <PdfTextWorkspace file={files[0]} language={language} run={run} update={update} busy={busy} onReset={onReset} />}

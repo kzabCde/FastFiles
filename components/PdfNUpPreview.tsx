@@ -97,7 +97,9 @@ export default function PdfNUpPreview({ plan, language, paused = false }: Props)
   const changeSheet = (next: number) => {
     if (Number.isFinite(next)) setRequestedSheet(Math.max(0, Math.min(plan.sheetCount - 1, Math.trunc(next))));
   };
-  const pages = getNUpSheetIndices(plan, sheet).map((index) => index + 1);
+  const indices = getNUpSheetIndices(plan, sheet);
+  const pages = indices.map((index) => index + 1);
+  const references = indices.map((index) => plan.pages[index]);
 
   return (
     <section className="pdf-viewer" data-testid="pdf-n-up-preview" aria-label={th ? "ตัวอย่าง PDF ที่จัดหน้าแล้ว" : "N-up PDF preview"}>
@@ -107,6 +109,7 @@ export default function PdfNUpPreview({ plan, language, paused = false }: Props)
         <button type="button" disabled={paused || sheet + 1 >= plan.sheetCount} onClick={() => changeSheet(sheet + 1)} aria-label={th ? "แผ่นถัดไป" : "Next sheet"}>→</button>
       </div>
       <p className="sheet-footer-note" data-testid="pdf-n-up-source-pages">{th ? "หน้าต้นฉบับ" : "Source pages"}: {pages.join(", ")}</p>
+      {plan.sources.length > 1 && <p className="sheet-footer-note" data-testid="pdf-n-up-file-pages">{references.map((ref) => `${ref.name ?? `#${ref.fileIndex + 1}`} · ${th ? "หน้า" : "p."} ${ref.pageIndex + 1}`).join(" | ")}</p>}
       <div className="pdf-viewer-stage" aria-busy={!ready && !failed}>
         {failed ? <div role="alert" className="live-preview-error">
           {th ? "ไม่สามารถแสดงตัวอย่างได้" : "Unable to render the preview."}

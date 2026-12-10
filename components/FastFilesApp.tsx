@@ -71,7 +71,7 @@ const toolDescriptions: Record<ToolDefinition["id"], Record<Language, string>> =
   "organize-pdf": { en: "Reorder, rotate, duplicate and remove pages", th: "เรียง หมุน ทำซ้ำ และลบหน้า PDF" },
   "rotate-pdf": { en: "Rotate all pages at once — ideal for scans", th: "หมุนทุกหน้าพร้อมกัน เหมาะกับไฟล์สแกน" },
   "split-pdf": { en: "Split a PDF or extract selected pages", th: "แยก PDF หรือดึงเฉพาะหน้าที่ต้องการ" },
-  "pdf-n-up": { en: "Arrange multiple PDF pages per sheet with live preview", th: "จัดหลายหน้า PDF ลงในแผ่นเดียว พร้อมดูตัวอย่าง" },
+  "pdf-n-up": { en: "Arrange pages from one or more PDFs per sheet with live preview", th: "จัดหลายหน้า PDF ลงในแผ่นเดียว พร้อมดูตัวอย่าง" },
   "page-numbers": { en: "Add configurable page numbers locally", th: "เพิ่มเลขหน้าพร้อมกำหนดตำแหน่งได้" },
   "pdf-metadata": { en: "View, edit and clear supported document metadata", th: "ดู แก้ไข และล้างข้อมูลเอกสารที่รองรับ" },
   "pdf-text": { en: "Extract selectable PDF text as a local TXT file", th: "ดึงข้อความที่เลือกได้จาก PDF เป็นไฟล์ TXT" },
@@ -201,7 +201,7 @@ export default function FastFilesApp() {
     const currentKind = groupKind(files);
     const normalizedKind = currentKind === "image" ? "image" : currentKind === "pdf" ? "pdf" : currentKind === "html" ? "html" : currentKind === "docx" ? "docx" : null;
     if (tool.id === "pdf-n-up") {
-      if (files.length === 1 && normalizedKind === "pdf" && !largeWorkload && !summary.errorCount) setActiveTool(tool);
+      if (files.length >= 1 && normalizedKind === "pdf" && !largeWorkload && !summary.errorCount) setActiveTool(tool);
       else window.location.assign("/tools/pdf-n-up");
       return;
     }

@@ -102,3 +102,36 @@ test("PDF N-up rejects a corrupted input before starting the workspace", async (
   await expect(page.getByText(/corrupted or invalid/i)).toBeVisible();
   await expect(page.getByTestId("pdf-n-up-workspace")).toHaveCount(0);
 });
+
+
+test("PDF N-up adds files inside the workspace, reorders and exports across file boundaries", async ({ page }) => {
+  await openPdf(page, 3);
+  const second = { ...(await fixture(2)), name: "second.pdf" };
+  await page.getByTestId("pdf-n-up-add-input").setInputFiles(second);
+  const rows = page.getByTestId("pdf-n-up-file-row");
+  await expect(rows).toHaveCount(2);
+  await expect(page.getByTestId("pdf-n-up-summary")).toHaveText("5 source pages → 3 PDF pages");
+  await page.getByRole("button", { name: "Next sheet" }).click();
+  await expect(page.getByTestId("pdf-n-up-file-pages")).toHaveText("document.pdf · p. 3 | second.pdf · p. 1");
+  await page.getByRole("button", { name: "Move file 2 up" }).click();
+  await expect(rows.first()).toContainText("second.pdf");
+  await expect(page.getByTestId("pdf-n-up-create")).toBeEnabled();
+  await page.getByRole("spinbutton", { name: "Sheet number" }).fill("1");
+  await expect(page.getByTestId("pdf-n-up-file-pages")).toHaveText("second.pdf · p. 1 | second.pdf · p. 2");
+  const result = await downloadPdf(page, "fastfiles-combined-2up.pdf");
+  expect(result.getPageCount()).toBe(3);
+  await page.getByRole("button", { name: "Remove file 1" }).click();
+  await expect(page.getByTestId("result-center")).toHaveCount(0);
+  await expect(page.getByTestId("pdf-n-up-summary")).toHaveText("3 source pages → 2 PDF pages");
+});
+
+test("PDF N-up accepts multiple initial files on both entry paths", async ({ page }) => {
+  const a = await fixture(2), b = { ...(await fixture(1)), name: "second.pdf" };
+  await page.goto("/tools/pdf-n-up");
+  await page.locator('input[type="file"]').setInputFiles([a, b]);
+  await expect(page.getByTestId("pdf-n-up-summary")).toHaveText("3 source pages → 2 PDF pages");
+  await page.goto("/");
+  await page.locator('input[type="file"]').setInputFiles([a, b]);
+  await page.locator(".suggested-tools").getByRole("button", { name: /PDF N-up/i }).click();
+  await expect(page.getByTestId("pdf-n-up-summary")).toHaveText("3 source pages → 2 PDF pages");
+});

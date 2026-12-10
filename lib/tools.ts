@@ -44,7 +44,7 @@ export const TOOLS: ToolDefinition[] = [
   { id: "organize-pdf", label: "Organize PDF", thai: "จัดหน้า PDF", short: "ORGANIZE", accepts: ["pdf"], aliases: ["organize pdf", "reorder pages", "delete page", "duplicate page", "rotate page", "จัดหน้า pdf", "เรียงหน้า"] },
   { id: "rotate-pdf", label: "Rotate PDF", thai: "หมุน PDF", short: "ROTATE", accepts: ["pdf"], aliases: ["rotate pdf", "flip pdf", "turn pdf", "landscape", "portrait", "หมุน pdf", "พลิก pdf", "หมุนหน้า"] },
   { id: "split-pdf", label: "Split / Extract PDF", thai: "แยก / ดึงหน้า PDF", short: "SPLIT", accepts: ["pdf"], aliases: ["split pdf", "extract pages", "separate pdf", "แยก pdf", "ดึงหน้า pdf"] },
-  { id: "pdf-n-up", label: "PDF N-up", thai: "จัดหลายหน้า PDF ต่อแผ่น", short: "N-UP", accepts: ["pdf"], aliases: ["pdf n-up", "nup", "2 up", "2-up", "4-up", "multiple pages per sheet", "pages per sheet", "print multiple pages", "จัดหลายหน้า pdf ต่อแผ่น", "2 หน้าต่อแผ่น", "ลดจำนวนหน้า pdf"] },
+  { id: "pdf-n-up", label: "PDF N-up", thai: "จัดหลายหน้า PDF ต่อแผ่น", short: "N-UP", accepts: ["pdf"], multiple: true, aliases: ["pdf n-up", "nup", "2 up", "2-up", "4-up", "multiple pages per sheet", "pages per sheet", "print multiple pages", "จัดหลายหน้า pdf ต่อแผ่น", "2 หน้าต่อแผ่น", "ลดจำนวนหน้า pdf"] },
   { id: "page-numbers", label: "Add Page Numbers", thai: "ใส่เลขหน้า PDF", short: "NUMBER", accepts: ["pdf"], aliases: ["page numbers", "number pdf", "add page number", "เลขหน้า", "ใส่เลขหน้า pdf"] },
   { id: "pdf-metadata", label: "PDF Metadata", thai: "ข้อมูล PDF", short: "METADATA", accepts: ["pdf"], aliases: ["pdf metadata", "document info", "remove metadata", "ข้อมูล pdf", "ลบ metadata"] },
   { id: "pdf-text", label: "Extract PDF Text", thai: "ดึงข้อความจาก PDF", short: "PDF → TEXT", accepts: ["pdf"], aliases: ["extract pdf text", "pdf to text", "pdf to txt", "copy pdf text", "ดึงข้อความ pdf", "pdf เป็นข้อความ"] },
@@ -126,7 +126,7 @@ export function toolsFor(files: File[]): ToolDefinition[] {
   return TOOLS.filter((tool) => {
     if (!tool.accepts.includes(kind)) return false;
     if (tool.id === "merge-pdf" && count < 2) return false;
-    if (kind === "pdf" && count > 1 && tool.id !== "merge-pdf") return false;
+    if (kind === "pdf" && count > 1 && tool.id !== "merge-pdf" && tool.id !== "pdf-n-up") return false;
     return true;
   });
 }

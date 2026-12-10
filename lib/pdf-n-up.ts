@@ -21,8 +21,11 @@ function pageGeometry(page: PDFPage) {
 }
 
 export type NUpSource = PDFDocument;
+export type NUpInput = { source: NUpSource; name?: string };
+export type NUpPageRef = { fileIndex: number; pageIndex: number; globalIndex: number; name?: string };
 export type NUpPlan = {
-  source: NUpSource;
+  sources: readonly NUpInput[];
+  pages: NUpPageRef[];
   options: NUpOptions;
   layout: ReturnType<typeof getNUpLayout>;
   selected: number[];
@@ -44,11 +47,25 @@ export async function prepareNUpSource(file: File): Promise<NUpSource> {
 }
 
 export function planNUp(source: NUpSource, input: Partial<NUpOptions> = {}): NUpPlan {
+  return planNUpSources([{ source }], input);
+}
+
+/** Global page indices follow file order; never build an intermediate merged PDF. */
+export function planNUpSources(sources: readonly NUpInput[], input: Partial<NUpOptions> = {}): NUpPlan {
   const options = resolveNUpOptions(input);
-  const selected = selectNUpPages(source.getPageCount(), options.pageRange, options.order);
-  const geometries = selected.map((index) => pageGeometry(source.getPage(index)));
+  const pages: NUpPageRef[] = [];
+  sources.forEach(({ source, name }, fileIndex) => {
+    for (let pageIndex = 0; pageIndex < source.getPageCount(); pageIndex++) {
+      pages.push({ fileIndex, pageIndex, globalIndex: pages.length, name });
+    }
+  });
+  const selected = selectNUpPages(pages.length, options.pageRange, options.order);
+  const geometries = selected.map((index) => {
+    const page = pages[index];
+    return pageGeometry(sources[page.fileIndex].source.getPage(page.pageIndex));
+  });
   const layout = getNUpLayout(options, geometries);
-  return { source, options, selected, geometries, layout, sheetCount: Math.ceil(selected.length / options.pagesPerSheet) };
+  return { sources, pages, options, selected, geometries, layout, sheetCount: Math.ceil(selected.length / options.pagesPerSheet) };
 }
 
 export function getNUpSheetIndices(plan: NUpPlan, sheetIndex: number): number[] {
@@ -70,31 +87,41 @@ function yieldToBrowser() {
 
 /** Batch embedded pages per sheet to share copied resources within the batch. */
 async function appendNUpSheet(output: PDFDocument, plan: NUpPlan, sheetIndex: number, control: NUpExportControl = {}) {
-  const { source, options, layout, geometries, selected } = plan;
+  const { sources, options, layout, geometries, selected } = plan;
   const { signal, onProgress } = control;
   checkAbort(signal);
   const indices = getNUpSheetIndices(plan, sheetIndex);
   const start = sheetIndex * options.pagesPerSheet;
   const sheet = output.addPage([layout.width, layout.height]);
-  const pages = indices.map((index) => source.getPage(index));
-  const occupied = pages.flatMap((page, slot) => page.node.Contents() ? [slot] : []);
-  const embedded = occupied.length ? await output.embedPages(
-    occupied.map((slot) => pages[slot]),
-    occupied.map((slot) => {
+  const refs = indices.map((index) => plan.pages[index]);
+  const pages = refs.map((ref) => sources[ref.fileIndex].source.getPage(ref.pageIndex));
+  // pdf-lib requires pages in a single embedPages call to share a document context.
+  const groups = new Map<NUpSource, number[]>();
+  pages.forEach((page, slot) => {
+    if (!page.node.Contents()) return;
+    const source = sources[refs[slot].fileIndex].source;
+    const slots = groups.get(source) ?? [];
+    slots.push(slot);
+    groups.set(source, slots);
+  });
+  const embedded = new Map<number, Awaited<ReturnType<PDFDocument["embedPage"]>>>();
+  for (const slots of groups.values()) {
+    checkAbort(signal);
+    const items = await output.embedPages(slots.map((slot) => pages[slot]), slots.map((slot) => {
       const { left, bottom, right, top } = geometries[start + slot];
       return { left, bottom, right, top };
-    }),
-  ) : [];
+    }));
+    slots.forEach((slot, index) => embedded.set(slot, items[index]));
+  }
   checkAbort(signal);
-  let nextEmbedded = 0;
   for (let slot = 0; slot < indices.length; slot++) {
     checkAbort(signal);
     const geometry = geometries[start + slot];
     const { rawWidth, rawHeight, rotation } = geometry;
     const fit = fitNUpPage(getNUpCell(layout, slot, options.order), geometry);
     const { x, y, scale } = fit;
-    if (nextEmbedded < occupied.length && occupied[nextEmbedded] === slot) {
-      const item = embedded[nextEmbedded++];
+    const item = embedded.get(slot);
+    if (item) {
       // Embed now, so page progress includes the actual embedding work.
       await item.embed();
       checkAbort(signal);
@@ -150,13 +177,16 @@ export async function exportNUpPlan(plan: NUpPlan, control: NUpExportControl = {
 
 /** Compatibility with M01/M02 callers, including the legacy progress callback. */
 export async function createNUpPdf(
-  file: File,
+  file: File | readonly File[],
   optionsOrProgress?: Partial<NUpOptions> | NUpProgress,
   progressCallback?: NUpProgress,
 ): Promise<Blob> {
   const options = typeof optionsOrProgress === "function" ? undefined : optionsOrProgress;
   const onProgress = typeof optionsOrProgress === "function" ? optionsOrProgress : progressCallback;
-  const plan = planNUp(await prepareNUpSource(file), options);
+  const files = file instanceof File ? [file] : file;
+  const sources: NUpInput[] = [];
+  for (const item of files) sources.push({ source: await prepareNUpSource(item), name: item.name });
+  const plan = planNUpSources(sources, options);
   return exportNUpPlan(plan, { onProgress: (progress) => {
     if (progress.phase === "placing") onProgress?.(progress.done, progress.total);
   } });

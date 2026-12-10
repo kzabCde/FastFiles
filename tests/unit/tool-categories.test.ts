@@ -28,11 +28,12 @@ describe("tool categories", () => {
   });
 });
 
-it("discovers N-up in English and Thai for a single PDF only", () => {
+it("discovers N-up in English and Thai for one or more PDFs", () => {
   expect(searchTools("pages per sheet").map((tool) => tool.id)).toContain("pdf-n-up");
   expect(searchTools("จัดหลายหน้า pdf ต่อแผ่น").map((tool) => tool.id)).toContain("pdf-n-up");
   const pdf = new File(["fixture"], "file.pdf", { type: "application/pdf" });
   expect(toolsFor([pdf]).map((tool) => tool.id)).toContain("pdf-n-up");
-  expect(toolsFor([pdf, pdf]).map((tool) => tool.id)).not.toContain("pdf-n-up");
+  expect(toolsFor([pdf, pdf]).map((tool) => tool.id)).toContain("pdf-n-up");
+  expect(toolsFor([pdf, pdf]).map((tool) => tool.id)).toContain("merge-pdf");
   expect(toolsFor([new File(["image"], "image.png")]).map((tool) => tool.id)).not.toContain("pdf-n-up");
 });

@@ -11,6 +11,7 @@ import NavigationMenu from "./NavigationMenu";
 import HtmlToPdfWorkspace from "./HtmlToPdfWorkspace";
 import PdfToHtmlWorkspace from "./PdfToHtmlWorkspace";
 import ImagesToPdfWorkspace from "./ImagesToPdfWorkspace";
+import PdfNUpWorkspace from "./PdfNUpWorkspace";
 import {
   addPdfPageNumbers,
   clearPdfTextMetadata,
@@ -75,7 +76,8 @@ export default function ToolWorkspace({ tool, files, language, onBack, onReset, 
   const [error, setError] = useState("");
   const [result, setResult] = useState<WorkspaceResult | null>(null);
   const [status, setStatus] = useState<JobStatus>("ready");
-  const busy = status === "processing";
+  const [nUpBusy, setNUpBusy] = useState(false);
+  const busy = status === "processing" || (tool.id === "pdf-n-up" && nUpBusy);
 
   const run: Runner = async (label, total, task) => {
     if (busy) return;
@@ -105,7 +107,7 @@ export default function ToolWorkspace({ tool, files, language, onBack, onReset, 
   };
 
   return (
-    <section className="workspace-shell" data-job-status={status}>
+    <section className="workspace-shell" data-job-status={tool.id === "pdf-n-up" && nUpBusy ? "processing" : status}>
       <header className="workspace-head">
         <div style={{ justifySelf: "start", display: "flex", alignItems: "center", gap: 8 }}>
           <div className="mobile-only">
@@ -129,6 +131,7 @@ export default function ToolWorkspace({ tool, files, language, onBack, onReset, 
       {tool.id === "organize-pdf" && <OrganizeWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "rotate-pdf" && <RotateWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "split-pdf" && <SplitWorkspace file={files[0]} language={language} run={run} update={update} setResult={resultSetter} busy={busy} />}
+      {tool.id === "pdf-n-up" && <PdfNUpWorkspace file={files[0]} language={language} onProcessMore={onReset} onBusyChange={setNUpBusy} />}
       {tool.id === "page-numbers" && <PageNumbersWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "pdf-metadata" && <MetadataWorkspace file={files[0]} language={language} run={run} setResult={resultSetter} busy={busy} />}
       {tool.id === "pdf-text" && <PdfTextWorkspace file={files[0]} language={language} run={run} update={update} busy={busy} onReset={onReset} />}

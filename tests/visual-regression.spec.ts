@@ -51,3 +51,13 @@ test("@visual stable mobile home and menu", async ({ page }) => {
   await expect(page.getByTestId("navigation-dropdown")).toBeVisible({ timeout: 15_000 });
   await expect(page).toHaveScreenshot("menu-mobile.png", { fullPage: true, animations: "disabled" });
 });
+
+test("@visual PDF N-up preview and settings", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const pdf = await PDFDocument.create();
+  for (let index = 0; index < 3; index++) pdf.addPage([595, 842]).drawText("Page " + (index + 1), { x: 50, y: 760, size: 32 });
+  await page.goto("/tools/pdf-n-up");
+  await page.locator('input[type="file"]').setInputFiles({ name: "n-up.pdf", mimeType: "application/pdf", buffer: Buffer.from(await pdf.save()) });
+  await expect(page.getByTestId("pdf-n-up-preview-canvas").locator("canvas")).toBeVisible();
+  await expect(page).toHaveScreenshot("pdf-n-up.png", { fullPage: true, animations: "disabled" });
+});

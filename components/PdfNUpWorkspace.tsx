@@ -9,7 +9,7 @@ import PdfNUpSettings from "./PdfNUpSettings";
 import PdfNUpPreview from "./PdfNUpPreview";
 import ResultCenter, { type WorkspaceResult } from "./ResultCenter";
 
-type Props = { file: File; language: "en" | "th"; busy?: boolean; onProcessMore?: () => void };
+type Props = { file: File; language: "en" | "th"; busy?: boolean; onProcessMore?: () => void; onBusyChange?: (busy: boolean) => void };
 type SourceState = { file: File; source: NUpSource | null; failed: boolean };
 type ExportState = {
   file: File;
@@ -20,8 +20,8 @@ type ExportState = {
 };
 type ActiveJob = { file: File; controller: AbortController };
 
-/** Settings, real-sheet preview and local vector export. Route registration follows in M05. */
-export default function PdfNUpWorkspace({ file, language, busy = false, onProcessMore }: Props) {
+/** Settings, real-sheet preview and local vector export. */
+export default function PdfNUpWorkspace({ file, language, busy = false, onProcessMore, onBusyChange }: Props) {
   const th = language === "th";
   const [options, setOptions] = useState<NUpOptions>({ ...DEFAULT_NUP_OPTIONS });
   const [loaded, setLoaded] = useState<SourceState | null>(null);
@@ -45,7 +45,8 @@ export default function PdfNUpWorkspace({ file, language, busy = false, onProces
       activeJob.current.controller.abort();
       activeJob.current = null;
     }
-  }, [file]);
+    onBusyChange?.(false);
+  }, [file, onBusyChange]);
 
   const plan = useMemo(() => {
     if (!source) return null;
@@ -66,6 +67,7 @@ export default function PdfNUpWorkspace({ file, language, busy = false, onProces
     const controller = new AbortController();
     const token = { file, controller };
     activeJob.current = token;
+    onBusyChange?.(true);
     const initial: ExportState = { file, plan, status: "processing", progress: { phase: "placing", done: 0, total: plan.selected.length } };
     setJob(initial);
     const isCurrent = () => activeJob.current === token;
@@ -88,7 +90,10 @@ export default function PdfNUpWorkspace({ file, language, busy = false, onProces
     } catch {
       if (isCurrent()) setJob({ ...initial, status: controller.signal.aborted ? "cancelled" : "failed" });
     } finally {
-      if (isCurrent()) activeJob.current = null;
+      if (isCurrent()) {
+        activeJob.current = null;
+        onBusyChange?.(false);
+      }
     }
   }
 
@@ -101,7 +106,7 @@ export default function PdfNUpWorkspace({ file, language, busy = false, onProces
   const percent = progress ? Math.min(100, progress.phase === "complete" ? 100 : Math.floor(progress.done / progress.total * 95)) : 0;
 
   return (
-    <div data-testid="pdf-n-up-workspace" data-export-status={currentJob?.status ?? "ready"}>
+    <div className="pdf-n-up-workspace" data-testid="pdf-n-up-workspace" data-export-status={currentJob?.status ?? "ready"}>
       <div className="workspace-grid">
         <div style={{ minWidth: 0 }}>
           {plan ? <PdfNUpPreview plan={plan} language={language} paused={disabled} /> : current?.failed ? (
@@ -115,7 +120,7 @@ export default function PdfNUpWorkspace({ file, language, busy = false, onProces
         </div>
         <aside className="action-card">
           <h2>{th ? "จัดหลายหน้า PDF ต่อแผ่น" : "PDF N-up"}</h2>
-          <p>{file.name} · {formatBytes(file.size)}</p>
+          <p className="pdf-n-up-filename">{file.name} · {formatBytes(file.size)}</p>
           <PdfNUpSettings options={options} onChange={changeOptions} pageCount={source?.getPageCount() ?? 0} language={language} busy={disabled || !source} />
           <p className="muted">{th ? "ฟอร์ม หมายเหตุ และลายเซ็นดิจิทัลแบบโต้ตอบอาจไม่ถูกเก็บไว้" : "Interactive forms, annotations and digital signatures may not be retained."}</p>
           <button type="button" className="primary-button" disabled={disabled || !plan} onClick={() => void create()} data-testid="pdf-n-up-create">

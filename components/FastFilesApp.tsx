@@ -71,6 +71,7 @@ const toolDescriptions: Record<ToolDefinition["id"], Record<Language, string>> =
   "organize-pdf": { en: "Reorder, rotate, duplicate and remove pages", th: "เรียง หมุน ทำซ้ำ และลบหน้า PDF" },
   "rotate-pdf": { en: "Rotate all pages at once — ideal for scans", th: "หมุนทุกหน้าพร้อมกัน เหมาะกับไฟล์สแกน" },
   "split-pdf": { en: "Split a PDF or extract selected pages", th: "แยก PDF หรือดึงเฉพาะหน้าที่ต้องการ" },
+  "pdf-n-up": { en: "Arrange multiple PDF pages per sheet with live preview", th: "จัดหลายหน้า PDF ลงในแผ่นเดียว พร้อมดูตัวอย่าง" },
   "page-numbers": { en: "Add configurable page numbers locally", th: "เพิ่มเลขหน้าพร้อมกำหนดตำแหน่งได้" },
   "pdf-metadata": { en: "View, edit and clear supported document metadata", th: "ดู แก้ไข และล้างข้อมูลเอกสารที่รองรับ" },
   "pdf-text": { en: "Extract selectable PDF text as a local TXT file", th: "ดึงข้อความที่เลือกได้จาก PDF เป็นไฟล์ TXT" },
@@ -199,6 +200,11 @@ export default function FastFilesApp() {
     setActiveQr(false);
     const currentKind = groupKind(files);
     const normalizedKind = currentKind === "image" ? "image" : currentKind === "pdf" ? "pdf" : currentKind === "html" ? "html" : currentKind === "docx" ? "docx" : null;
+    if (tool.id === "pdf-n-up") {
+      if (files.length === 1 && normalizedKind === "pdf" && !largeWorkload && !summary.errorCount) setActiveTool(tool);
+      else window.location.assign("/tools/pdf-n-up");
+      return;
+    }
     if (files.length && normalizedKind && tool.accepts.includes(normalizedKind)) setActiveTool(tool);
     else openPicker();
   };
@@ -418,6 +424,7 @@ function ToolGlyph({ id }: { id: ToolDefinition["id"] }) {
   if (id === "organize-pdf") return <svg viewBox="0 0 24 24" {...common}><rect x="4" y="5" width="6" height="6" rx="1"/><rect x="14" y="5" width="6" height="6" rx="1"/><rect x="4" y="15" width="6" height="4" rx="1"/><path d="M14 17h6M17 14v6"/></svg>;
   if (id === "rotate-pdf") return <svg viewBox="0 0 24 24" {...common}><path d="M12 5V1L7 6l5 5V7a6 6 0 0 1 6 6"/><path d="M12 19v4l5-5-5-5v4a6 6 0 0 1-6-6"/></svg>;
   if (id === "split-pdf") return <svg viewBox="0 0 24 24" {...common}><path d="M8 4h5l4 4v12H8z"/><path d="M13 4v4h4M5 12h6M8 9v6"/></svg>;
+  if (id === "pdf-n-up") return <svg viewBox="0 0 24 24" {...common}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M6 9h3M6 12h3M15 9h3M15 12h3"/></svg>;
   if (id === "page-numbers") return <svg viewBox="0 0 24 24" {...common}><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h4M9 12h2v5M14 12h2a1 1 0 0 1 0 2h-2v3h3"/></svg>;
   if (id === "pdf-metadata") return <svg viewBox="0 0 24 24" {...common}><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h4M9 12h6M9 15h6M9 18h4"/></svg>;
   if (id === "pdf-text") return <svg viewBox="0 0 24 24" {...common}><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v5h4M9 12h6M9 15h6M9 18h6"/><path d="M4 9h5"/></svg>;

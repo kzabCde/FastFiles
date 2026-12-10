@@ -13,7 +13,7 @@ type Props = {
   busy?: boolean;
 };
 
-/** Shared controlled settings panel; the tool route is registered in M05. */
+/** Shared controlled settings panel. */
 export default function PdfNUpSettings({ options, onChange, pageCount, language, busy = false }: Props) {
   const th = language === "th";
   const patch = (value: Partial<NUpOptions>) => onChange({ ...options, ...value });
@@ -28,7 +28,7 @@ export default function PdfNUpSettings({ options, onChange, pageCount, language,
   const numeric = (value: number) => Number.isFinite(value) ? value : "";
 
   return (
-    <fieldset disabled={busy} data-testid="pdf-n-up-settings" style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
+    <fieldset disabled={busy} data-testid="pdf-n-up-settings" className="pdf-n-up-settings">
       <legend className="section-kicker">{th ? "การจัดหน้า PDF" : "PDF N-UP OPTIONS"}</legend>
       <div className="control-group">
         <label>
@@ -72,7 +72,7 @@ export default function PdfNUpSettings({ options, onChange, pageCount, language,
             <option value="reverse">{th ? "ย้อนลำดับหน้าทั้งหมด" : "Reverse source pages"}</option>
           </select>
         </label>
-        <label><input type="checkbox" checked={options.border} onChange={(event) => patch({ border: event.target.checked })} /> {th ? "เส้นขอบแต่ละหน้า" : "Page borders"}</label>
+        <label className="pdf-n-up-border-toggle"><input type="checkbox" checked={options.border} onChange={(event) => patch({ border: event.target.checked })} /> {th ? "เส้นขอบแต่ละหน้า" : "Page borders"}</label>
       </div>
       <div className="control-group">
         <label>

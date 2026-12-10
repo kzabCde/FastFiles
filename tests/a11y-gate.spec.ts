@@ -66,3 +66,10 @@ test("PDF Organizer and QR Generator pass accessibility checks", async ({ page }
   await expect(page.getByTestId("qr-generator")).toBeVisible();
   await expectAccessible(page);
 });
+
+test("PDF N-up settings and preview pass accessibility checks", async ({ page }) => {
+  await page.goto("/tools/pdf-n-up");
+  await page.locator('input[type="file"]').setInputFiles({ name: "n-up.pdf", mimeType: "application/pdf", buffer: await makePdf() });
+  await expect(page.getByTestId("pdf-n-up-preview-canvas").locator("canvas")).toBeVisible();
+  await expectAccessible(page);
+});

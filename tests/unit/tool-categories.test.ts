@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOOL_CATEGORIES, TOOLS } from "../../lib/tools";
+import { TOOL_CATEGORIES, TOOLS, searchTools, toolsFor } from "../../lib/tools";
 
 describe("tool categories", () => {
   it("has exactly three categories in the requested order", () => {
@@ -22,8 +22,18 @@ describe("tool categories", () => {
 
   it("groups PDF, image and everyday utilities under the expected headings", () => {
     const [pdf, image, general] = TOOL_CATEGORIES;
-    expect(pdf.toolIds).toEqual(expect.arrayContaining(["merge-pdf", "split-pdf", "compress-pdf", "word-to-pdf", "pdf-to-word"]));
+    expect(pdf.toolIds).toEqual(expect.arrayContaining(["merge-pdf", "split-pdf", "pdf-n-up", "compress-pdf", "word-to-pdf", "pdf-to-word"]));
     expect(image.toolIds).toEqual(expect.arrayContaining(["image-convert", "watermark"]));
     expect(general.toolIds).toEqual(expect.arrayContaining(["html-to-pdf", "pdf-to-html"]));
   });
+});
+
+it("discovers N-up in English and Thai for one or more PDFs", () => {
+  expect(searchTools("pages per sheet").map((tool) => tool.id)).toContain("pdf-n-up");
+  expect(searchTools("จัดหลายหน้า pdf ต่อแผ่น").map((tool) => tool.id)).toContain("pdf-n-up");
+  const pdf = new File(["fixture"], "file.pdf", { type: "application/pdf" });
+  expect(toolsFor([pdf]).map((tool) => tool.id)).toContain("pdf-n-up");
+  expect(toolsFor([pdf, pdf]).map((tool) => tool.id)).toContain("pdf-n-up");
+  expect(toolsFor([pdf, pdf]).map((tool) => tool.id)).toContain("merge-pdf");
+  expect(toolsFor([new File(["image"], "image.png")]).map((tool) => tool.id)).not.toContain("pdf-n-up");
 });

@@ -47,10 +47,8 @@ test("desktop Tools tab opens a dropdown with categories and QR groups", async (
   const dropdownBox = await dropdown.boundingBox();
   expect(dropdownBox?.x ?? -1).toBeLessThanOrEqual(1);
   expect(dropdownBox?.width ?? 0).toBeGreaterThanOrEqual(viewportWidth - 1);
-  await expect(dropdown.getByRole("heading", { name: "Edit & Organize" })).toBeVisible();
-  await expect(dropdown.getByRole("heading", { name: "Convert" })).toBeVisible();
-  await expect(dropdown.getByRole("heading", { name: "Enhance" })).toBeVisible();
-  await expect(dropdown.getByRole("heading", { name: "QR Code" })).toBeVisible();
+  await expect(dropdown.getByRole("heading", { level: 3 })).toHaveText(["PDF Tools", "Image Tools", "Everyday File Tools"]);
+  await expect(dropdown.getByRole("link", { name: "PDF N-up", exact: true })).toHaveAttribute("href", "/tools/pdf-n-up");
   await expect(dropdown.getByRole("link", { name: /Merge PDF/i })).toBeVisible();
   await expect(dropdown.getByRole("link", { name: /^Image Editor$/i })).toBeVisible();
   await expect(dropdown.getByRole("link", { name: /^Watermark$/i })).toBeVisible();

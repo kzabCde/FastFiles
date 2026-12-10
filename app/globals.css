@@ -720,3 +720,31 @@ footer span:last-child { justify-self: end; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* PDF N-up: keep settings and canvas usable at narrow widths. */
+.pdf-n-up-workspace .workspace-grid { align-items: start; }
+.pdf-n-up-workspace .action-card { align-self: stretch; justify-content: flex-start; min-width: 0; }
+.pdf-n-up-workspace .pdf-viewer { grid-template-rows: auto auto minmax(180px, 1fr) auto; }
+.pdf-n-up-workspace .pdf-viewer-stage { min-height: 180px; padding: clamp(8px, 2vw, 22px); }
+.pdf-n-up-workspace .pdf-viewer-stage canvas { max-width: 100%; }
+.pdf-n-up-workspace .sheet-footer-note { padding: 8px 12px; overflow-wrap: anywhere; }
+.pdf-n-up-filename { overflow-wrap: anywhere; }
+.pdf-n-up-settings { display: grid; gap: 14px; border: 0; padding: 0; margin: 0; min-width: 0; }
+.pdf-n-up-settings legend { margin-bottom: 12px; }
+.pdf-n-up-settings .control-group { display: grid; gap: 10px; min-width: 0; }
+.pdf-n-up-settings .field-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pdf-n-up-settings label, .pdf-n-up-settings input, .pdf-n-up-settings select { min-width: 0; }
+.pdf-n-up-settings input:not([type="checkbox"]), .pdf-n-up-settings select { width: 100%; }
+.pdf-n-up-settings .pdf-n-up-border-toggle { display: flex; align-items: center; gap: 8px; }
+.pdf-n-up-settings .pdf-n-up-border-toggle input { min-height: 20px; width: 20px; accent-color: var(--accent); }
+.pdf-n-up-settings button:focus-visible, .pdf-n-up-workspace .pdf-viewer-toolbar button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) { .pdf-n-up-settings .field-pair { grid-template-columns: 1fr; } }
+
+/* Multi-file PDF N-up queue */
+.pdf-n-up-file-list { display: grid; gap: 8px; min-width: 0; }
+.pdf-n-up-file-heading, .pdf-n-up-file-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.pdf-n-up-file-row { padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.pdf-n-up-file-row .pdf-n-up-filename { flex: 1 1 120px; min-width: 0; }
+.pdf-n-up-file-actions { display: flex; flex: 0 0 auto; gap: 4px; }
+.pdf-n-up-file-actions button { min-width: 32px; min-height: 36px; }
+.pdf-n-up-workspace .pdf-viewer { grid-template-rows: auto auto auto; }

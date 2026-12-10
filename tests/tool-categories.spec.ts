@@ -7,9 +7,10 @@ test("homepage displays three groups and preserves tool discovery in Thai and En
   await expect(groups.locator("h3")).toHaveText(["PDF Tools", "Image Tools", "Everyday File Tools"]);
   await expect(groups.nth(0).getByRole("button", { name: /Merge PDF/i })).toBeVisible();
   await expect(groups.nth(0).getByRole("button", { name: /Word to PDF/i })).toBeVisible();
+  await expect(groups.nth(0).getByRole("button", { name: /PDF N-up/i })).toBeVisible();
   await expect(groups.nth(1).getByRole("button", { name: /Image Editor/i })).toBeVisible();
   await expect(groups.nth(2).getByRole("button", { name: "QR Generator" })).toBeVisible();
-  await expect(page.locator("#tools .tool-card")).toHaveCount(18);
+  await expect(page.locator("#tools .tool-card")).toHaveCount(19);
 
   await page.getByRole("button", { name: "TH", exact: true }).click();
   await expect(groups.locator("h3")).toHaveText([
@@ -26,7 +27,7 @@ test("desktop menu uses the same three headings and keeps QR inside general tool
   const menu = page.getByTestId("navigation-dropdown");
   await expect(menu.getByRole("heading", { level: 3 })).toHaveText(["PDF Tools", "Image Tools", "Everyday File Tools"]);
   await expect(menu.getByTestId("nav-qr-generator")).toHaveAttribute("href", "/qr");
-  await expect(menu.locator('a[href^="/tools/"]')).toHaveCount(17);
+  await expect(menu.locator('a[href^="/tools/"]')).toHaveCount(18);
 });
 
 test("mobile menu retains all three collapsible groups and the QR route", async ({ page }) => {
